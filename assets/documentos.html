@@ -118,15 +118,14 @@ textarea{resize:vertical;min-height:46px}
 @media (max-width:560px){.tipo-selector{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
 #print-preview{display:none}
 @media print{
-  /* Informe ejecutivo (assets/informe-ejecutivo.js, body.ie-printing): se imprime la página con
-     sus propias reglas; antes esta regla lo ocultaba y la hoja salía en blanco. */
-  body:not(.ie-printing) > *:not(#print-preview){display:none!important}
-  body:not(.ie-printing) #print-preview{display:block!important;font-family:Tahoma,Geneva,Verdana,sans-serif;font-size:10pt;color:#000;margin:0;padding:0}
+  body > *:not(#print-preview){display:none!important}
+  #print-preview{display:block!important;font-family:Tahoma,Geneva,Verdana,sans-serif;font-size:10pt;color:#000;margin:0;padding:0}
   /* margin:0 evita que el navegador imprima URL y fecha; los márgenes los da cada documento */
   @page{size:letter;margin:0}
   html,body{margin:0;padding:0;background:#fff!important}
-  /* Formato de descuento: hoja carta vertical (el alto ya viene ajustado a una sola hoja) */
-  .des-hoja{box-sizing:border-box;width:21.59cm;max-width:100%;margin:0 auto}
+  /* Formato de descuento: si el navegador usa hoja horizontal, se reduce para caber en una hoja */
+  .des-hoja{width:100%;max-width:21.59cm;margin:0 auto}
+  @media (orientation:landscape){.des-hoja{zoom:.7}}
   .pp-page{page-break-after:always;padding:1.5cm;box-sizing:border-box}
   .pp-page:last-child{page-break-after:avoid}
   .pp-p{margin:0 0 5pt 0;font-size:10pt;text-align:justify;line-height:1.3}
@@ -137,7 +136,6 @@ textarea{resize:vertical;min-height:46px}
   .pp-firma-td2{width:10%}
 }
 </style>
-<script src="hojas-pdf.js?v=2026-11-26"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </head>
@@ -1387,104 +1385,70 @@ function desNombreArchivo(d,ext){
 function desPDF(){
   var d=desValida(); if(!d) return;
   var COLOR='-webkit-print-color-adjust:exact;print-color-adjust:exact;';
-  /* Tamaño pensado para llenar una hoja carta vertical (letra de 10.5 pt). */
-  var caja=function(x){return '<span style="display:inline-block;width:42px;height:18px;border:1.3px solid #000;vertical-align:middle;'+(x?'background:#000;'+COLOR:'')+'"></span>';};
-  var ETQ='width:235px;padding:0 6px;font-weight:bold;vertical-align:middle';
-  var VAL='padding:4px 6px;border:1.3px solid #000;font-weight:bold;vertical-align:middle;line-height:1.2';
-  var firma=function(t,ancho){return '<div style="width:'+ancho+';height:58px;border:1.3px solid #000;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-weight:bold;font-size:9pt;padding-bottom:4px">'+t+'</div>';};
-  var renglon=function(etq,caj,extra){return '<tr><td style="padding:4px 6px;width:235px">'+etq+'</td><td style="padding:4px 6px">'+caj+(extra?'<span style="margin-left:16px">'+extra+'</span>':'')+'</td></tr>';};
-  var h='<div class="pp-page des-hoja" style="font-family:Tahoma,Verdana,Arial,sans-serif;font-size:10pt;color:#000;background:#fff;padding:0.9cm 1.1cm 0.6cm;line-height:1.25">'+
+  var caja=function(x){return '<span style="display:inline-block;width:34px;height:15px;border:1px solid #000;vertical-align:middle;'+(x?'background:#000;'+COLOR:'')+'"></span>';};
+  var ETQ='width:205px;padding:0 4px;font-weight:bold;vertical-align:middle';
+  var VAL='padding:2px 4px;border:1px solid #000;font-weight:bold;vertical-align:middle;line-height:1.15';
+  var firma=function(t,ancho){return '<div style="width:'+ancho+';height:52px;border:1px solid #000;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-weight:bold;font-size:7.5pt;padding-bottom:2px">'+t+'</div>';};
+  var renglon=function(etq,caj,extra){return '<tr><td style="padding:5px 4px;width:205px">'+etq+'</td><td style="padding:5px 4px">'+caj+(extra?'<span style="margin-left:14px">'+extra+'</span>':'')+'</td></tr>';};
+  var h='<div class="pp-page des-hoja" style="font-family:Tahoma,Verdana,Arial,sans-serif;font-size:8.5pt;color:#000;padding:0.9cm 1cm 0.6cm;line-height:1.25">'+
     /* Encabezado: datos de identificación, barra roja y título con la fecha */
     '<table style="width:100%;border-collapse:collapse"><tr>'+
-      '<td style="width:45%;vertical-align:bottom;padding:0 0 6px 70px;font-weight:bold">DATOS DE IDENTIFICACIÓN</td>'+
-      '<td style="width:5%;vertical-align:top"><div style="width:11px;height:74px;background:#ff0000;border-radius:3px;'+COLOR+'"></div></td>'+
-      '<td style="vertical-align:top"><div style="text-align:center;font-weight:bold;font-size:12pt;margin-left:110px">FORMATO DE<br>DESCUENTO</div>'+
-        '<div style="margin-top:16px;white-space:nowrap"><b>FECHA:</b> <span style="display:inline-block;width:72%;border:1.3px solid #000;text-align:center;padding:1px 0">'+esc(d.fecha)+'</span></div></td>'+
+      '<td style="width:47%;vertical-align:bottom;padding:0 0 4px 62px;font-weight:bold">DATOS DE IDENTIFICACIÓN</td>'+
+      '<td style="width:5%;vertical-align:top"><div style="width:9px;height:76px;background:#ff0000;border-radius:3px;'+COLOR+'"></div></td>'+
+      '<td style="vertical-align:top"><div style="text-align:center;font-weight:bold;font-size:9pt;margin-left:120px">FORMATO DE<br>DESCUENTO</div>'+
+        '<div style="margin-top:20px;white-space:nowrap"><b>FECHA:</b> <span style="display:inline-block;width:72%;border:1px solid #000;text-align:center">'+esc(d.fecha)+'</span></div></td>'+
     '</tr></table>'+
     /* Datos de identificación */
     '<table style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:14px;overflow-wrap:anywhere">'+
-      '<tr><td style="'+ETQ+'">RAZON SOCIAL</td><td style="border:1.3px solid #000;padding:10px 8px 11px">'+
+      '<tr><td style="'+ETQ+'">RAZON SOCIAL</td><td style="border:1px solid #000;padding:12px 6px 14px">'+
         '<div style="display:flex;justify-content:space-between;font-weight:bold">'+DES_RAZONES.map(function(r){return '<span style="white-space:nowrap">'+r+' '+caja(r===d.razon)+'</span>';}).join('')+'</div></td></tr>'+
       '<tr><td style="'+ETQ+'">SUCURSAL</td><td style="'+VAL+'">'+esc(d.suc)+'</td></tr>'+
       '<tr><td style="'+ETQ+'">NOMBRE EMPLEADO</td><td style="'+VAL+'">'+esc(d.nombre)+'</td></tr>'+
-      '<tr><td style="'+ETQ+'">PUESTO</td><td style="padding:0;border:1.3px solid #000"><table style="width:100%;border-collapse:collapse"><tr>'+
-        '<td style="width:50%;padding:4px 6px;font-weight:bold;border-right:1.3px solid #000">'+esc(d.puesto)+'</td>'+
-        '<td style="padding:4px 6px;font-weight:bold">Número de Empleado: &nbsp; '+esc(d.num)+'</td></tr></table></td></tr>'+
+      '<tr><td style="'+ETQ+'">PUESTO</td><td style="padding:0;border:1px solid #000"><table style="width:100%;border-collapse:collapse"><tr>'+
+        '<td style="width:50%;padding:2px 4px;font-weight:bold;border-right:1px solid #000">'+esc(d.puesto)+'</td>'+
+        '<td style="padding:2px 4px;font-weight:bold">Número de Empleado: &nbsp; '+esc(d.num)+'</td></tr></table></td></tr>'+
       '<tr><td style="'+ETQ+'">NÚMERO DE RECIBO</td><td style="'+VAL+'">'+(esc(d.recibo)||'&nbsp;')+'</td></tr>'+
     '</table>'+
     /* Motivo */
-    '<p style="font-weight:bold;margin:12px 0 3px">MOTIVO DE DESCUENTO:</p>'+
+    '<p style="font-weight:bold;margin:16px 0 4px">MOTIVO DE DESCUENTO:</p>'+
     '<table style="border-collapse:collapse">'+
       DES_MOTIVOS.map(function(m,i){return renglon(esc(m)+':',caja(d.mot[i]),i===5&&d.mot[i]&&d.otros?esc(d.otros):'');}).join('')+
     '</table>'+
     /* Importe y pagos */
-    '<table style="width:100%;border-collapse:collapse;margin-top:8px">'+
-      '<tr><td style="width:235px;padding:5px 6px;text-align:right;font-weight:bold">TOTAL A DESCONTAR:</td>'+
-        '<td style="padding:5px 6px"><b>$</b> <span style="display:inline-block;min-width:110px;border-bottom:1.3px solid #000;text-align:right;font-weight:bold;padding-right:6px">'+money(d.total)+'</span> M.N.</td></tr>'+
-      '<tr><td style="padding:8px 6px 5px;font-weight:bold;white-space:nowrap">EL DESCUENTO SE APLICARÁ EN:</td>'+
-        '<td style="padding:8px 6px 5px"><span style="display:inline-block;width:58px;border:1.3px solid #000;text-align:center;font-weight:bold">'+d.n+'</span> <b>PAGO'+(d.n===1?'':'S')+'</b>'+
-        '<span style="margin-left:70px;font-weight:bold">DE:</span><span style="margin-left:46px;font-weight:bold">'+money(d.base)+'</span>'+
-        (d.n>1&&d.ultimo!==d.base?'<span style="margin-left:8px;font-size:8.5pt">(el último de '+money(d.ultimo)+')</span>':'')+'</td></tr>'+
-      '<tr><td></td><td style="padding:4px 6px 4px 90px">(SON: '+esc(d.letraTotal)+')</td></tr>'+
+    '<table style="width:100%;border-collapse:collapse;margin-top:6px">'+
+      '<tr><td style="width:205px;padding:5px 4px;text-align:right;font-weight:bold">TOTAL A DESCONTAR:</td>'+
+        '<td style="padding:5px 4px"><b>$</b> <span style="display:inline-block;min-width:96px;border-bottom:1px solid #000;text-align:right;font-weight:bold;padding-right:6px">'+money(d.total)+'</span> M.N.</td></tr>'+
+      '<tr><td style="padding:8px 4px 4px;font-weight:bold;white-space:nowrap">EL DESCUENTO SE APLICARÁ EN:</td>'+
+        '<td style="padding:8px 4px 4px"><span style="display:inline-block;width:52px;border:1px solid #000;text-align:center;font-weight:bold">'+d.n+'</span> <b>PAGO'+(d.n===1?'':'S')+'</b>'+
+        '<span style="margin-left:90px;font-weight:bold">DE:</span><span style="margin-left:56px;font-weight:bold">'+money(d.base)+'</span>'+
+        (d.n>1&&d.ultimo!==d.base?'<span style="margin-left:8px;font-size:7.5pt">(el último de '+money(d.ultimo)+')</span>':'')+'</td></tr>'+
+      '<tr><td></td><td style="padding:6px 4px 4px 100px">(SON: '+esc(d.letraTotal)+')</td></tr>'+
     '</table>'+
-    '<table style="border-collapse:collapse;margin-top:4px">'+
-      ['SEMANALES','QUINCENALES','MENSUALES'].map(function(p){return '<tr><td style="width:235px;padding:4px 6px;text-align:right;font-weight:bold">'+p+'</td><td style="padding:4px 6px">'+caja(d.per===p)+'</td></tr>';}).join('')+
+    '<table style="border-collapse:collapse;margin-top:2px">'+
+      ['SEMANALES','QUINCENALES','MENSUALES'].map(function(p){return '<tr><td style="width:205px;padding:6px 4px;text-align:right;font-weight:bold">'+p+'</td><td style="padding:6px 4px">'+caja(d.per===p)+'</td></tr>';}).join('')+
     '</table>'+
     /* Detalle, pagaré y firmas */
-    '<p style="font-weight:bold;margin:14px 0 8px">DETALLAR MOTIVO DE DESCUENTO:</p>'+
-    '<div style="border:1.5px solid #000;min-height:56px;padding:8px 6px 7px;white-space:pre-wrap">'+esc(d.detalle)+'</div>'+
-    '<p style="margin:18px 0 0;line-height:1.35">'+desPagare(d,true)+'</p>'+
-    '<p style="margin:16px 0 0"><b>Firma:</b><span style="display:inline-block;width:52%;border-bottom:1.3px solid #000">&nbsp;</span></p>'+
-    '<div style="page-break-inside:avoid;margin-top:18px">'+
-      '<div style="display:flex;justify-content:flex-end;padding-right:10px">'+firma('FIRMA DEL EMPLEADO','30%')+'</div>'+
-      '<div style="display:flex;justify-content:space-between;margin-top:14px;padding-right:10px">'+
+    '<p style="font-weight:bold;margin:12px 0 10px">DETALLAR MOTIVO DE DESCUENTO:</p>'+
+    '<div style="border:1.3px solid #000;min-height:64px;padding:12px 4px 8px;white-space:pre-wrap">'+esc(d.detalle)+'</div>'+
+    '<p style="margin:30px 0 0;line-height:1.3">'+desPagare(d,true)+'</p>'+
+    '<p style="margin:16px 0 0"><b>Firma:</b><span style="display:inline-block;width:52%;border-bottom:1px solid #000">&nbsp;</span></p>'+
+    '<div style="page-break-inside:avoid;margin-top:22px">'+
+      '<div style="display:flex;justify-content:flex-end;padding-right:22px">'+firma('FIRMA DEL EMPLEADO','30%')+'</div>'+
+      '<div style="display:flex;justify-content:space-between;margin-top:12px;padding-right:22px">'+
         firma('FIRMA JEFE INMEDIATO','24%')+firma('FIRMA GERENTE','28.5%')+firma('RECURSOS HUMANOS','30%')+'</div>'+
     '</div>'+
   '</div>';
-  desImprimir(desAjustarHoja(h),d);
+  desImprimir(h,d);
 }
-/* Una sola hoja: el formato se mide al ancho de la hoja carta (21.59 cm) y, si un detalle largo
-   lo hace crecer de más, se reduce lo justo para que no pase de 26.6 cm de los 27.94 cm. */
-var DES_ALTO_MAX=26.6*96/2.54;
-function desAjustarHoja(h){
-  try{
-    var caja=document.createElement('div');
-    caja.style.cssText='position:absolute;left:-9999px;top:0;width:21.59cm;visibility:hidden';
-    caja.innerHTML=h;
-    document.body.appendChild(caja);
-    var hoja=caja.firstElementChild, alto=hoja.getBoundingClientRect().height;
-    if(alto>DES_ALTO_MAX){
-      var z=Math.max(.6,Math.floor(DES_ALTO_MAX/alto*1000)/1000);
-      hoja.style.zoom=z;
-      h=caja.innerHTML;
-    }
-    caja.remove();
-  }catch(e){}
-  return h;
-}
-/* En la computadora se imprime en una ventana propia con hoja carta vertical (el navegador
-   respeta el tamaño de hoja). Si el navegador bloquea la ventana, se imprime como antes. */
+/* Al imprimir desde dentro de la app, el navegador ignora el tamaño de hoja que pide el
+   formato y puede usar A4 horizontal (sale en 2 hojas). Por eso se imprime en una ventana
+   propia con hoja carta vertical. Si el navegador bloquea la ventana, se imprime como antes,
+   y en ambos casos una hoja horizontal reduce el contenido para que quepa en una sola. */
 var DES_CSS_HOJA='@page{size:letter portrait;margin:0}'+
   'html,body{margin:0;padding:0;background:#fff}'+
-  '.des-hoja{box-sizing:border-box;width:21.59cm;max-width:100%;margin:0 auto}';
-/* Dentro de la app (Android/iPhone) no hay ventanas nuevas: window.open('') devolvía la misma
-   ventana y el formato se escribía encima de Documentos (pantalla en blanco). */
-function desEnApp(){
-  try{ if(window.GKAndroid||window.GKIos) return true; }catch(e){}
-  try{ var p=window.parent; if(p&&p!==window&&(p.GKAndroid||p.GKIos||p.document.documentElement.classList.contains('gk-apk'))) return true; }catch(e){}
-  return / GKApp\//.test(navigator.userAgent);
-}
-function desEnAndroid(){
-  try{ if(window.GKAndroid) return true; }catch(e){}
-  try{ var p=window.parent; if(p&&p!==window&&p.GKAndroid) return true; }catch(e){}
-  return / GKApp\//.test(navigator.userAgent);
-}
+  '.des-hoja{box-sizing:border-box;width:100%;max-width:21.59cm;margin:0 auto}'+
+  '@media print and (orientation:landscape){.des-hoja{zoom:.7}}';
 function desImprimir(cuerpo,d){
-  /* Android imprime la página como si la hoja fuera horizontal (la achica y manda las firmas a
-     una segunda hoja). Ahí se genera un PDF de UNA hoja carta exacta; la app lo guarda en
-     Descargas y ofrece "Abrir" para imprimirlo desde el visor. */
-  if(desEnAndroid()){ imprimir(cuerpo,desNombreArchivo(d,'pdf')); return; }
-  if(desEnApp()){ imprimir(cuerpo); return; }
   var w=null;
   try{ w=window.open('','_blank'); }catch(e){ w=null; }
   if(!w||!w.document){ imprimir(cuerpo); return; }
@@ -1644,39 +1608,36 @@ function bajar(doc,nombre,statusId){
   docx.Packer.toBlob(doc).then(function(blob){dl(blob,nombre);st(statusId,'✓ Word generado: '+nombre);})
   .catch(function(e){st(statusId,'Error al generar Word: '+e.message);});
 }
-/* En la app de Android (assets/hojas-pdf.js) se arma un PDF con una hoja por apartado (.pp-page);
-   en la computadora se imprime normal. */
-var DOC_CSS_PDF='.hpdf-raiz{font-family:Tahoma,Geneva,Verdana,sans-serif;font-size:10pt;color:#000;line-height:normal;text-align:left}'+
-  '.hpdf-raiz .pp-page{padding:1.5cm;box-sizing:border-box;background:#fff}'+
-  '.hpdf-raiz .des-hoja{box-sizing:border-box;width:816px}'+
-  '.hpdf-raiz .pp-p{margin:0 0 5pt 0;font-size:10pt;text-align:justify;line-height:1.3}'+
-  '.hpdf-raiz .pp-pi{margin:0 0 3pt 28pt;font-size:10pt;text-align:justify;line-height:1.3}'+
-  '.hpdf-raiz .pp-pc{margin:0 0 3pt 0;font-size:10pt;text-align:center}'+
-  '.hpdf-raiz .pp-firma-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:10pt;margin-top:40pt}'+
-  '.hpdf-raiz .pp-firma-td{width:45%;text-align:center;vertical-align:top;overflow-wrap:anywhere;border-top:1pt solid #000;padding-top:4pt}'+
-  '.hpdf-raiz .pp-firma-td2{width:10%}';
-function docEstado(msg){
-  var s=Array.prototype.filter.call(document.querySelectorAll('.view.active .status'),function(e){return e.offsetParent;})[0];
-  if(s){s.className='status';s.textContent=msg;}
+/* Imprime un documento en una ventana propia con hoja CARTA VERTICAL.
+   Dentro de la app (marco del panel) el navegador ignora el tamaño de hoja que
+   pide el documento y puede usar A4 horizontal: la primera hoja no cabe, su
+   último párrafo pasa solo a una hoja casi vacía y la carta queda con un hueco.
+   En una ventana propia el navegador sí respeta @page. Se copian los mismos
+   estilos de impresión, así el documento sale idéntico. Si el navegador bloquea
+   la ventana emergente, se imprime como antes. */
+function imprimirVentana(html,titulo){
+  var w=null;
+  try{ w=window.open('','_blank'); }catch(e){ w=null; }
+  if(!w||!w.document) return false;
+  var css=Array.prototype.map.call(document.querySelectorAll('style'),function(s){return s.textContent;}).join('\n');
+  var t=String(titulo||document.title||'Documento').replace(/[<>&]/g,'');
+  w.document.open();
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+t+'</title>'+
+    '<style>'+css+'\n'+
+    '#print-preview{display:block!important;font-family:Tahoma,Geneva,Verdana,sans-serif;font-size:10pt;color:#000;background:#fff;margin:0 auto;max-width:21.59cm}'+
+    'html,body{background:#fff!important;margin:0;padding:0}'+
+    '@page{size:letter portrait;margin:0}'+
+    '@media print{#print-preview{max-width:none}}'+
+    '</style></head><body><div id="print-preview">'+html+'</div></body></html>');
+  w.document.close();
+  w.onafterprint=function(){ try{ w.close(); }catch(e){} };
+  setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} },350);
+  return true;
 }
-function docNombre(){
-  var b=document.getElementById('hdr-title');
-  var t=(b&&b.textContent.trim())||'Documento';
-  var f=new Date(),p=function(n){return String(n).padStart(2,'0');};
-  return t.replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g,'_').replace(/^_|_$/g,'')+'_'+f.getFullYear()+'-'+p(f.getMonth()+1)+'-'+p(f.getDate())+'.pdf';
-}
-function imprimirNormal(html){
+function imprimir(html,titulo){
+  if(imprimirVentana(html,titulo)) return;
   document.getElementById('print-preview').innerHTML=html;
   setTimeout(function(){window.print();},120);
-}
-function imprimir(html,nombre){
-  if(!(window.HojasPDF&&HojasPDF.enAndroid())){ imprimirNormal(html); return; }
-  var m=HojasPDF.montar(html,{ancho:816,css:DOC_CSS_PDF});
-  var hojas=Array.prototype.filter.call(m.cuerpo.children,function(e){return e.classList.contains('pp-page');});
-  if(!hojas.length) hojas=[m.cuerpo];
-  HojasPDF.generar(hojas,{formato:'letter',nombre:nombre||docNombre(),aviso:docEstado})
-    .catch(function(e){ docEstado('No se pudo generar el PDF ('+e.message+'); se usa la impresión normal.'); imprimirNormal(html); })
-    .then(function(){ m.quitar(); });
 }
 
 /* ═══════════ VEHÍCULOS ═══════════ */
@@ -1978,7 +1939,7 @@ function imprimirPDF(){
       '</div>';
 
     st.textContent='';
-    imprimir(html);
+    imprimir(html,'Carta responsiva de vehículo - '+(d.nombre||''));
   }catch(err){
     st.className='status err';st.textContent='Error: '+err.message;
   }
@@ -2949,6 +2910,6 @@ entToggle();
   aplicar();
 })();
 </script>
-<script src="informe-ejecutivo.js?v=2026-11-26"></script>
+<script src="informe-ejecutivo.js?v=2026-11-09"></script>
 </body>
 </html>
