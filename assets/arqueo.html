@@ -159,6 +159,7 @@ input.t.nm{min-width:230px}input.t.wc{min-width:220px}
 .fov .cqr{display:flex;justify-content:center;margin:8px auto}.fov .cqr svg{width:min(300px,70vw);height:auto;background:#fff;padding:6px;border-radius:8px}
 .fov .clis{list-style:none;padding:0;margin:8px 0 0;text-align:left;font-size:13px}.fov .clis li{padding:4px 0;border-bottom:1px solid var(--bd)}.fov .clis li.ok{color:var(--ok)}
 .fov .cvi{display:block;margin-top:4px;font-weight:600}
+.fov .ccop{margin:2px 0 6px}.fov .ccop button{padding:3px 10px;font-size:12px}
 /* Modo hoja (computadora): recuadro grande, cursor atrapado y una pluma que marca la posición */
 .fov .fcard:has(.fhoja){width:min(940px,100%)}
 .fov .fhoja{position:relative;user-select:none}
@@ -545,7 +546,14 @@ async function firmarCel(){
  token=data;
  const url=new URL('firma.html?t='+token,location.href).href;
  try{await cargarQR();const q=qrcode(0,'M');q.addData(url);q.make();ov.querySelector('#cqr').innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true})}
- catch(e){ov.querySelector('#cqr').innerHTML='<p class="hint">No se pudo dibujar el código QR (revisa la conexión a internet).</p>'}
+ catch(e){ov.querySelector('#cqr').innerHTML='<p class="hint">No se pudo dibujar el código QR (revisa la conexión a internet). Usa "Copiar enlace".</p>'}
+ /* Respaldo: si la cámara de algún celular no lee el QR, se copia el enlace para mandarlo por
+    WhatsApp o correo y abrirlo en el navegador del teléfono. */
+ const cp=document.createElement('p');cp.className='hint ccop';cp.innerHTML='¿El celular no lee el código? <button data-c="cop">Copiar enlace</button> y mándalo por WhatsApp para abrirlo en el teléfono.';
+ ov.querySelector('#cqr').after(cp);
+ ov.addEventListener('click',async e=>{if(e.target.dataset.c!=='cop')return;let ok=false;
+  try{await navigator.clipboard.writeText(url);ok=true}catch(_){try{const ta=document.createElement('textarea');ta.value=url;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(__){}}
+  e.target.textContent=ok?'✓ Enlace copiado':'No se pudo copiar';setTimeout(()=>{e.target.textContent='Copiar enlace'},2500)});
  let seg=30*60,n=0;
  const st=()=>{if(rec.size>=L.length){cst.innerHTML='<b style="color:var(--ok)">✓ Se recibieron todas las firmas.</b> Ya quedaron en el arqueo; puedes cerrar esta ventana.';return}
   cst.innerHTML=`Escanea el código con la <b>cámara del celular</b>. En el teléfono se ve cada hoja del arqueo para confirmarla y firmar con el dedo; las firmas llegan solas aquí. <span class="cvi">Vence en ${Math.floor(seg/60)}:${String(seg%60).padStart(2,'0')}</span>`};
