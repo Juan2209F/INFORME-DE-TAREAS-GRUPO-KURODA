@@ -38,7 +38,8 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:60
 /* Firma a pantalla completa */
 .pad{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
 .pad h3{margin:0;font-size:16px}.pad p{margin:2px 0 8px;font-size:13px;color:var(--mu)}
-.pad canvas{flex:1 1 auto;width:100%;min-height:180px;background:#fff;border:2px dashed #94a3b8;border-radius:12px;touch-action:none}
+.pad canvas{flex:1 1 auto;width:100%;min-height:180px;background:#fff;border:2px dashed #94a3b8;border-radius:12px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pad{overscroll-behavior:none;height:100%;height:100dvh}
 .pad .bt{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin-top:10px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
@@ -48,10 +49,16 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:60
 <main id="app"><div class="msg"><p>Cargando…</p></div></main>
 <script>
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const TOKEN=new URLSearchParams(location.search).get('t')||'';
-/* Solo celular / tablet: pantalla táctil como puntero principal. En computadora no se abre. */
-const MOVIL=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches)&&(navigator.maxTouchPoints||0)>0;
+/* Solo celular / tablet (iPhone, iPad y Android, con su navegador: Safari, Chrome, Samsung
+   Internet, etc.). Se acepta si la pantalla táctil es el puntero principal, o si el navegador se
+   identifica como móvil (iOS 12 o Android viejos no siempre reportan el puntero táctil).
+   En computadora no se abre, aunque tenga pantalla táctil. */
+const UA=navigator.userAgent||'';
+const TACTIL=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches)&&((navigator.maxTouchPoints||0)>0||'ontouchstart' in window);
+const UA_MOVIL=/Android|iPhone|iPad|iPod|Mobile|Mobi|SamsungBrowser|Silk|Kindle|Opera Mini|IEMobile/i.test(UA)||(/Macintosh/.test(UA)&&(navigator.maxTouchPoints||0)>1);
+const MOVIL=TACTIL||UA_MOVIL;
 let sb=null,D=null,FIRMADAS=new Set(),LOCAL={},SEG=0,EST='';
 const app=$('#app');
 const aviso=(t,h)=>{app.innerHTML=`<div class="card msg"><h2>${t}</h2><p>${h||''}</p></div>`};
@@ -67,7 +74,7 @@ async function cargar(){
  return true;
 }
 const tiempo=()=>{const m=Math.floor(SEG/60),s=SEG%60;return m+':'+String(s).padStart(2,'0')};
-const lugares=()=>(D.hojas||[]).flatMap(h=>(h.firmas||[]).map(f=>({h,f,k:h.pg+'|'+f.q})));
+const lugares=()=>(D.hojas||[]).reduce((a,h)=>a.concat((h.firmas||[]).map(f=>({h,f,k:h.pg+'|'+f.q}))),[]);
 const firmado=k=>FIRMADAS.has(k)||!!LOCAL[k];
 
 function pintar(){
@@ -95,9 +102,23 @@ function firmar(k){
  const rz=()=>{if(!traz){medir();bb=null}};addEventListener('resize',rz);
  const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
  const amp=p=>{bb=bb?{x0:Math.min(bb.x0,p.x),y0:Math.min(bb.y0,p.y),x1:Math.max(bb.x1,p.x),y1:Math.max(bb.y1,p.y)}:{x0:p.x,y0:p.y,x1:p.x,y1:p.y}};
- cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}dib=true;last=pt(e);amp(last);cx.beginPath();cx.arc(last.x,last.y,1.3,0,7);cx.fillStyle='#000';cx.fill()});
- cv.addEventListener('pointermove',e=>{if(!dib)return;e.preventDefault();const p=pt(e);cx.beginPath();cx.moveTo(last.x,last.y);cx.lineTo(p.x,p.y);cx.stroke();last=p;amp(p);traz++});
- const fin=()=>{dib=false};cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin);
+ const ini=p=>{dib=true;last=p;amp(p);cx.beginPath();cx.arc(p.x,p.y,1.3,0,7);cx.fillStyle='#000';cx.fill()};
+ const mov=p=>{if(!dib)return;cx.beginPath();cx.moveTo(last.x,last.y);cx.lineTo(p.x,p.y);cx.stroke();last=p;amp(p);traz++};
+ const fin=()=>{dib=false};
+ if(window.PointerEvent){
+  /* iPhone (iOS 13+), Android y tablets: eventos de puntero. */
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}ini(pt(e))});
+  cv.addEventListener('pointermove',e=>{if(!dib)return;e.preventDefault();mov(pt(e))});
+  cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin);
+ }else{
+  /* iPhone con iOS 12 o Android muy viejos: eventos táctiles. */
+  const tp=e=>pt(e.changedTouches[0]);
+  cv.addEventListener('touchstart',e=>{e.preventDefault();ini(tp(e))},{passive:false});
+  cv.addEventListener('touchmove',e=>{e.preventDefault();mov(tp(e))},{passive:false});
+  cv.addEventListener('touchend',fin);cv.addEventListener('touchcancel',fin);
+ }
+ /* Evita que Safari en iPhone desplace o haga rebotar la página mientras se firma. */
+ cv.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
  const cerrar=()=>{removeEventListener('resize',rz);document.body.style.overflow='';ov.remove()};
  ov.addEventListener('click',async e=>{const b=e.target.dataset.b;if(!b)return;
   if(b=='lim'){medir();traz=0;bb=null;return}
