@@ -398,7 +398,7 @@ function firmar(q,pg){
  const quien=`<p class="fquien"><b>${esc(nom)}</b>${pto?' · '+esc(pto):''}</p>`;
  /* Sensibilidad del trazo en computadora: cuánto se suaviza el movimiento del touchpad. */
  const sensSel=FINO?`<label class="fsens">Tamaño del trazo en el touchpad<select id="fsens">${[['baja','Más chico (más control)'],['normal','Normal'],['alta','Más grande (menos movimiento)']].map(([v,t])=>`<option value="${v}"${FSENS==v?' selected':''}>${t}</option>`).join('')}</select></label>`:'';
- ov.innerHTML=`<div class="fcard"><h3 style="margin:0 0 4px">Firma · ${FQ[q]}</h3><p class="hint" style="margin:0 0 6px">Hoja: <b>${pg=='res'?'Informe (resumen general)':esc(NAMES[pg])}</b></p>${quien}<p class="hint fins">${FINO?'<b>Modo hoja:</b> da clic en el recuadro; el cursor queda adentro y el touchpad es tu hoja. <b>Mantén presionado</b> (clic del touchpad, o doble toque dejando el dedo abajo) mientras trazas y <b>suelta</b> para separar letras. <b>Enter</b> guarda · <b>Supr</b> borra · <b>Esc</b> sale del recuadro.':'Firma con el dedo dentro del recuadro blanco.'}</p>${FINO?`<div class="fbar"><p class="fest" id="fest">Clic en el recuadro para empezar a firmar</p>${sensSel}</div><div class="fhoja"><canvas class="pc"></canvas><div class="fpen"></div><div class="fini">🖊 Clic aquí para empezar a firmar</div></div>`:'<canvas></canvas>'}<div class="bt"><button data-f="lim">Limpiar</button><button data-f="can">Cancelar</button><button class="pri" data-f="ok">Guardar firma</button></div></div>`;
+ ov.innerHTML=`<div class="fcard"><h3 style="margin:0 0 4px">Firma · ${FQ[q]}</h3><p class="hint" style="margin:0 0 6px">Hoja: <b>${pg=='res'?'Informe (resumen general)':esc(NAMES[pg])}</b></p>${quien}<p class="hint fins">${FINO?'<b>Modo hoja:</b> da <b>un clic</b> en el recuadro y <b>mueve el dedo</b> en el touchpad: la firma se va dibujando sola, sin mantener presionado. <b>Un toque</b> levanta la pluma para separar letras y otro la vuelve a bajar. <b>Enter</b> guarda · <b>Supr</b> borra · <b>Esc</b> sale del recuadro.':'Firma con el dedo dentro del recuadro blanco.'}</p>${FINO?`<div class="fbar"><p class="fest" id="fest">Clic en el recuadro para empezar a firmar</p>${sensSel}</div><div class="fhoja"><canvas class="pc"></canvas><div class="fpen"></div><div class="fini">🖊 Clic aquí para empezar a firmar</div></div>`:'<canvas></canvas>'}<div class="bt"><button data-f="lim">Limpiar</button><button data-f="can">Cancelar</button><button class="pri" data-f="ok">Guardar firma</button></div></div>`;
  document.body.appendChild(ov);
  const cv=ov.querySelector('canvas'),dpr=Math.min(2,window.devicePixelRatio||1);
  const cx=cv.getContext('2d');
@@ -420,12 +420,12 @@ function firmar(q,pg){
  const fest=ov.querySelector('#fest'),hoja=ov.querySelector('.fhoja'),pen=ov.querySelector('.fpen'),fini=ov.querySelector('.fini');
  const GAN={baja:.6,normal:1,alta:1.6};if(!GAN[FSENS])FSENS='normal';
  const fsens=ov.querySelector('#fsens');if(fsens)fsens.addEventListener('change',()=>{FSENS=fsens.value;try{localStorage.setItem('arqueo_firma_sens',FSENS)}catch(e){}});
- let lock=false,vp=null,sm=null,med=null,abajo=null;
+ let lock=false,vp=null,sm=null,med=null,abajo=null,sinHoja=false;
  const W=()=>cv.clientWidth,Hh=()=>cv.clientHeight;
  const punto=p=>{cx.beginPath();cx.arc(p.x,p.y,1.3,0,7);cx.fillStyle='#000';cx.fill()};
  const moverPluma=()=>{if(pen&&vp){pen.style.transform=`translate(${vp.x}px,${vp.y}px)`;pen.classList.toggle('on',dib)}};
- const estado=()=>{if(!FINO)return;if(fest)fest.textContent=lock?(dib?'✍ Trazando… suelta para separar letras':'Mantén presionado para trazar · Enter guarda · Esc sale'):(traz?'Clic en el recuadro para seguir firmando':'Clic en el recuadro para empezar a firmar');
-  hoja.classList.toggle('lock',lock);if(fini)fini.style.display=lock?'none':'';if(fini&&traz)fini.textContent='🖊 Clic aquí para seguir firmando';moverPluma()};
+ const estado=()=>{if(!FINO)return;if(fest)fest.textContent=sinHoja&&!lock?(dib?'✍ Dibujando… un clic levanta la pluma · no salgas del recuadro':'Clic dentro del recuadro y mueve el dedo para dibujar'):lock?(dib?'✍ Dibujando… un toque levanta la pluma · Enter guarda':'Pluma arriba: un toque para seguir dibujando · Enter guarda · Esc sale'):(traz?'Clic en el recuadro para seguir firmando':'Clic en el recuadro para empezar a firmar');
+  hoja.classList.toggle('lock',lock);if(fini)fini.style.display=lock||sinHoja?'none':'';if(fini&&traz)fini.textContent='🖊 Clic aquí para seguir firmando';moverPluma()};
  const empezar=p=>{dib=true;last=p;sm=p;med=p;amp(p);punto(p)};
  const levantar=()=>{if(dib&&sm&&med){cx.beginPath();cx.moveTo(med.x,med.y);cx.lineTo(sm.x,sm.y);cx.stroke()}dib=false;last=null;sm=null;med=null};
  /* Traza suavizado hacia p: curvas entre puntos medios, así el pulso del touchpad no se nota. */
@@ -434,29 +434,36 @@ function firmar(q,pg){
  const pc=e=>FINO&&e.pointerType==='mouse';
  const atrapar=async()=>{if(!cv.requestPointerLock)return false;try{const r=cv.requestPointerLock();if(r&&r.then)await r;return true}catch(e){return false}};
  const enLock=()=>document.pointerLockElement===cv;
- const onLock=()=>{const ya=enLock();if(ya&&!lock){lock=true;if(!vp)vp={x:W()*.15,y:Hh()*.55}}else if(!ya&&lock){levantar();lock=false}estado()};
+ /* Al dar el clic en el recuadro la pluma queda ABAJO: con solo mover el dedo en el touchpad se
+    va dibujando, sin mantener presionado. Un toque o clic (o la barra espaciadora) levanta la
+    pluma para separar letras y otro la vuelve a bajar. */
+ const onLock=()=>{const ya=enLock();if(ya&&!lock){lock=true;if(!vp)vp={x:W()*.15,y:Hh()*.55};empezar(vp)}else if(!ya&&lock){levantar();lock=false}estado()};
+ const alternar=()=>{if(dib)levantar();else empezar(vp);estado()};
  const onMove=e=>{if(!lock)return;const g=GAN[FSENS]||1;vp={x:Math.max(0,Math.min(W(),vp.x+e.movementX*g)),y:Math.max(0,Math.min(Hh(),vp.y+e.movementY*g))};
-  if(e.buttons&1){if(!dib){empezar(vp);estado()}else trazar(vp)}else if(dib){levantar();estado()}moverPluma()};
- const onDown=e=>{if(!lock||e.button!==0)return;e.preventDefault();empezar(vp);estado()};
- const onUp=e=>{if(!lock||e.button!==0)return;levantar();estado()};
+  if(dib)trazar(vp);moverPluma()};
+ const onDown=e=>{if(!lock||e.button!==0)return;e.preventDefault();alternar()};
+ const onUp=()=>{};
  const onKey=e=>{if(!lock)return;if(e.key==='Enter'){e.preventDefault();document.exitPointerLock();setTimeout(()=>ov.querySelector('[data-f="ok"]').click(),30)}
+  else if(e.key===' '){e.preventDefault();alternar()}
   else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();ov.querySelector('[data-f="lim"]').click()}};
  if(FINO){document.addEventListener('pointerlockchange',onLock);document.addEventListener('mousemove',onMove);document.addEventListener('mousedown',onDown);document.addEventListener('mouseup',onUp);document.addEventListener('keydown',onKey)}
  cv.addEventListener('pointerdown',e=>{e.preventDefault();
   if(pc(e)){if(lock)return;
    /* Primer clic: se atrapa el cursor (modo hoja). Si no se puede, se firma arrastrando. */
-   if(sinHoja){abajo=pt(e);empezar(abajo);try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
-   atrapar().then(ok=>{if(!ok)sinLock()});return}
+   /* Sin cursor atrapado: un clic baja la pluma (y se dibuja al mover), otro la levanta. */
+   if(sinHoja){if(dib)levantar();else empezar(pt(e));estado();return}
+   const p=pt(e);atrapar().then(ok=>{if(!ok){sinLock();empezar(p);estado()}});return}
   cv.setPointerCapture(e.pointerId);dib=true;last=pt(e);amp(last);punto(last)});
  /* Si el navegador no deja atrapar el cursor, se quita el aviso y se firma arrastrando con el clic. */
- let sinHoja=false;
- const sinLock=()=>{sinHoja=true;if(fini)fini.style.display='none';if(fest)fest.textContent='Firma manteniendo presionado el clic mientras mueves el touchpad'};
- if(fini)fini.addEventListener('pointerdown',e=>{e.preventDefault();atrapar().then(ok=>{if(!ok)sinLock()})});
+ const sinLock=()=>{sinHoja=true;if(fini)fini.style.display='none';estado()};
+ const p0=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+ if(fini)fini.addEventListener('pointerdown',e=>{e.preventDefault();const p=p0(e);atrapar().then(ok=>{if(!ok){sinLock();empezar(p);estado()}})});
  cv.addEventListener('pointermove',e=>{if(!dib)return;e.preventDefault();
-  if(pc(e)){if(lock||!abajo)return;trazar(pt(e));return}
+  if(pc(e)){if(lock||!sinHoja)return;trazar(pt(e));return}
   const p=pt(e);if(!last){last=p;return}cx.beginPath();cx.moveTo(last.x,last.y);cx.lineTo(p.x,p.y);cx.stroke();last=p;amp(p);traz++});
- cv.addEventListener('pointerup',e=>{if(pc(e)){if(!lock&&abajo){abajo=null;levantar();estado()}return}dib=false});
+ cv.addEventListener('pointerup',e=>{if(pc(e))return;dib=false});
  cv.addEventListener('pointercancel',()=>{if(!lock){levantar();abajo=null;estado()}});
+ cv.addEventListener('pointerleave',e=>{if(pc(e)&&sinHoja&&dib){levantar();estado()}});
  estado(); const cerrar=()=>{removeEventListener('resize',rz);if(FINO){document.removeEventListener('pointerlockchange',onLock);document.removeEventListener('mousemove',onMove);document.removeEventListener('mousedown',onDown);document.removeEventListener('mouseup',onUp);document.removeEventListener('keydown',onKey);if(enLock())document.exitPointerLock()}document.documentElement.classList.remove('fmodal');ov.remove()};
  ov.addEventListener('click',e=>{const a=e.target.dataset.f;if(!a)return;
   if(a=='lim'){dib=false;last=null;sm=null;med=null;abajo=null;medir();traz=0;bb=null;estado();return}
